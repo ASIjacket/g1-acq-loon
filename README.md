@@ -14,18 +14,20 @@ Google One 订阅页商品 ID 映射，覆盖全部主要套餐。
 
 脚本会自动从响应体中检测哪些目标 SKU 实际存在，优先选择最优方案，取不到时逐级回退。
 
-## 安装
+## 一键安装
 
-Loon 中添加插件，URL 填写：
+点击下方链接，自动唤起 Loon 并添加插件：
+
+**👉 [一键添加到 Loon](loon://import?plugin=https%3A%2F%2Fraw.githubusercontent.com%2FASIjacket%2Fg1-acq-loon%2Fmain%2Fg1-acq.plugin)**
+
+> 需要在 iOS 设备上点击，且已安装 Loon。
+
+### 手动安装
+
+Loon → 插件 → 添加插件，URL 填写：
 
 ```
 https://raw.githubusercontent.com/ASIjacket/g1-acq-loon/main/g1-acq.plugin
-```
-
-或使用 jsDelivr CDN（有缓存）：
-
-```
-https://cdn.jsdelivr.net/gh/ASIjacket/g1-acq-loon@main/g1-acq.plugin
 ```
 
 ### 前提条件
