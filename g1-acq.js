@@ -1,10 +1,11 @@
 /*
  * G1 ACQ for Loon: rewrites Google One iOS product IDs on https://one.google.com/ai?
- * Each tier uses the first chain entry found in the same response, otherwise its default (chain[0]).
+ * Each tier uses the first candidate found in the same response, otherwise its fallback.
+ * Fallbacks match the upstream mappings confirmed on a device (crhywun/g1-acq, 95369149/g1-acq v2.1).
  */
 "use strict";
 
-var VERSION = "1.1.0";
+var VERSION = "1.2.0";
 var TAG = "[g1-acq]";
 var AI_PAGE = /^https:\/\/one\.google\.com\/ai\?/;
 var ESCAPED_DOT = /\\u002[eE]|\\x2[eE]/;
@@ -13,32 +14,20 @@ var TIERS = [
   {
     name: "pro",
     sourcePrefix: "g1.ios.2tb.",
-    chain: [
-      "g1.2tb.ai.18months_eft",
-      "g1.2tb.ai.15months_eft",
-      "g1.2tb.ai.12months_eft",
-      "g1.2tb.ai.subs_variant",
-      "g1.play.2tb.ai.student",
-      "g1.2tb.ai.6months_eft",
-      "g1.2tb.ai.4months_eft",
-      "g1.2tb.ai.3months_eft",
-      "g1.2tb.ai.2months_eft",
-      "g1.2tb.1year_eft",
-      "g1.2tb.6months_eft",
-      "g1.2tb.ai.12months_ip_90p",
-      "g1.2tb.ai.3months_ip_90p.acq",
-      "g1.2tb.ai.1month_ip_95p.acq"
-    ]
+    candidates: [],
+    fallback: "g1.2tb.ai.12months_ip_90p"
   },
   {
     name: "ultra20",
     source: "g1.ios.20tb.m.v2",
-    chain: ["g1.20tb.1month_eft.acq", "g1.20tb.3months_ip_90p.acq", "g1.20tb.3months_ip_75p.acq"]
+    candidates: ["g1.20tb.3months_ip_90p.acq", "g1.20tb.3months_ip_75p.acq"],
+    fallback: "g1.ios.20tb.m"
   },
   {
     name: "ultra30",
     source: "g1.ios.30tb.ai.pro.m",
-    chain: ["g1.ai.ultra.1month_eft.acq", "g1.ai.ultra.3months_ip_90p.acq", "g1.ai.ultra.3months_ip_75p.acq"]
+    candidates: ["g1.ai.ultra.3months_ip_90p.acq", "g1.ai.ultra.3months_ip_75p.acq"],
+    fallback: "g1.ios.30tb.m"
   }
 ];
 
@@ -74,21 +63,26 @@ function idsIn(body) {
   return ids;
 }
 
-function pickTarget(chain, present) {
-  var hit = chain.filter(function (id) { return present[id]; })[0];
-  return hit ? { id: hit, source: "response" } : { id: chain[0], source: "default" };
+function pickTarget(tier, present) {
+  var hit = tier.candidates.filter(function (id) { return present[id]; })[0];
+  return hit ? { id: hit, source: "response" } : { id: tier.fallback, source: "fallback" };
 }
 
 function rewriteBody(body) {
   var present = idsIn(body);
   var targets = {};
-  TIERS.forEach(function (tier) { targets[tier.name] = pickTarget(tier.chain, present); });
+  var tierHits = {};
+  TIERS.forEach(function (tier) {
+    targets[tier.name] = pickTarget(tier, present);
+    tierHits[tier.name] = 0;
+  });
 
   var replaced = [];
   var out = body.replace(tokenPattern(), function (match, before, raw) {
     var id = canonical(raw);
     var tier = tierFor(id);
     if (!tier) return match;
+    tierHits[tier.name] += 1;
     replaced.push({ from: id, to: targets[tier.name].id });
     return before + encodeLike(targets[tier.name].id, raw);
   });
@@ -102,7 +96,7 @@ function rewriteBody(body) {
       return { from: from, to: same[0].to, count: same.length };
     });
 
-  return { body: out, hits: replaced.length, rewrites: rewrites, targets: targets };
+  return { body: out, hits: replaced.length, rewrites: rewrites, targets: targets, tierHits: tierHits };
 }
 
 function handle(input) {
@@ -112,19 +106,19 @@ function handle(input) {
   var out = rewriteBody(input.body);
   var summary = TIERS.map(function (tier) {
     var t = out.targets[tier.name];
-    return tier.name + "=" + t.id + "(" + t.source + ")";
+    var count = out.tierHits[tier.name];
+    return tier.name + "=" + (count ? t.id + "(" + t.source + ") x" + count : "skipped(source not in response)");
   });
-  var logs = [TAG + " v" + VERSION + " hits=" + out.hits + " " + summary.join(" ")].concat(
+  var logs = [TAG + " hits=" + out.hits + " " + summary.join(" ")].concat(
     out.rewrites.map(function (r) { return TAG + " " + r.from + " -> " + r.to + " x" + r.count; })
   );
   return { result: out.hits ? { body: out.body } : {}, logs: logs };
 }
 
-if (typeof module === "object" && module && module.exports) {
-  module.exports = { VERSION: VERSION, TIERS: TIERS, rewriteBody: rewriteBody, handle: handle };
-} else {
+if (typeof $done === "function") {
   (function run() {
     try {
+      console.log(TAG + " v" + VERSION + " loaded");
       var out = handle({
         url: typeof $request === "object" && $request ? $request.url : undefined,
         body: typeof $response === "object" && $response ? $response.body : undefined
@@ -136,4 +130,6 @@ if (typeof module === "object" && module && module.exports) {
       $done({});
     }
   })();
+} else if (typeof module === "object" && module && module.exports) {
+  module.exports = { VERSION: VERSION, TIERS: TIERS, rewriteBody: rewriteBody, handle: handle };
 }

@@ -20,8 +20,8 @@ test("plugin has the documented Loon headers", () => {
   }
 });
 
-test("QUIC is only rejected for one.google.com", () => {
-  assert.deepEqual(section("Rule"), ["AND,((DOMAIN,one.google.com),(PROTOCOL,QUIC)),REJECT"]);
+test("UDP 443 is rejected the same way as the upstream plugin tested on Loon", () => {
+  assert.deepEqual(section("Rule"), ["AND,((PROTOCOL,UDP),(DEST-PORT,443)),REJECT"]);
 });
 
 test("the script only runs on the AI subscription page and is pinned to the package version", () => {
