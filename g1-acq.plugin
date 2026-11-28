@@ -1,0 +1,14 @@
+#!name=G1 ACQ
+#!desc=Google One 订阅页商品 ID 映射：覆盖 2TB/Pro、20TB、30TB 全套餐，自动回退优惠目标。基于 crhywun/g1-acq。
+#!openUrl=https://github.com/ASIjacket/g1-acq-loon
+#!author=ASIjacket
+#!system=ios
+
+[Rule]
+AND,((PROTOCOL,UDP),(DEST-PORT,443)),REJECT
+
+[Script]
+http-response ^https:\/\/one\.google\.com\/ requires-body=true, script-path=https://cdn.jsdelivr.net/gh/ASIjacket/g1-acq-loon@main/g1-acq.js, timeout=10, tag=g1-acq
+
+[MITM]
+hostname = one.google.com
